@@ -1,0 +1,488 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users & Auth ──────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  image        String?
+  passwordHash String?
+
+  // Profile
+  gameClass      String   @default("warrior")
+  level          Int      @default(1)
+  totalXp        Int      @default(0)
+  adventurerRank Int      @default(1)
+  streakDays     Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastLoginAt    DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  accounts         Account[]
+  sessions         Session[]
+  subjects         UserSubject[]
+  quests           Quest[]
+  bossFights       BossFight[]
+  achievements     UserAchievement[]
+  inventory        InventoryItem[]
+  skillAllocations SkillAllocation[]
+  conceptMastery   ConceptMastery[]
+  reviewSessions   ReviewSession[]
+  gameEvents       GameEvent[]
+  dailyLogs        DailyLog[]
+  ownedSubjects    Subject[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Subjects & Documents ──────────────────────────────────────
+
+model Subject {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?  @db.Text
+  theme       String   @default("fantasy")
+  status      String   @default("processing") // processing | ready | error
+  sourceType  String   // pdf | docx | txt | manual
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents Document[]
+  concepts  Concept[]
+  zones     Zone[]
+  quests    Quest[]
+  bosses    BossFight[]
+  userProgress UserSubject[]
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  subjectId String
+  userId    String
+  filename  String
+  mimeType  String
+  size      Int
+  status    String   @default("uploaded") // uploaded | processing | parsed | error
+  text      String?  @db.Text
+  pages     Int?
+  error     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chunks  Chunk[]
+}
+
+model Chunk {
+  id         String   @id @default(cuid())
+  documentId String
+  subjectId  String
+  content    String   @db.Text
+  heading    String?
+  pageNumber Int?
+  chunkIndex Int
+  tokenCount Int?
+  metadata   Json?
+  embedding  Unsupported("vector(1536)")?
+  createdAt  DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+// ─── Knowledge Graph ───────────────────────────────────────────
+
+model Concept {
+  id            String   @id @default(cuid())
+  subjectId     String
+  name          String
+  definition    String?  @db.Text
+  difficulty    Int      @default(3)
+  chapter       Int?
+  embedding     Unsupported("vector(1536)")?
+  createdAt     DateTime @default(now())
+
+  subject      Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  prerequisites ConceptRelation[] @relation("prerequisite")
+  dependents   ConceptRelation[] @relation("dependent")
+  mastery      ConceptMastery[]
+  questions    Question[]
+}
+
+model ConceptRelation {
+  id              String @id @default(cuid())
+  prerequisiteId  String
+  dependentId     String
+  relationType    String @default("requires") // requires | related_to | contained_in
+
+  prerequisite Concept @relation("prerequisite", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+  dependent    Concept @relation("dependent", fields: [dependentId], references: [id], onDelete: Cascade)
+
+  @@unique([prerequisiteId, dependentId])
+}
+
+// ─── Quests ────────────────────────────────────────────────────
+
+model Quest {
+  id          String   @id @default(cuid())
+  subjectId   String
+  userId      String
+  title       String
+  description String   @db.Text
+  lore        String?  @db.Text
+  type        String   @default("main_story") // main_story | side_quest | daily | review | challenge
+  difficulty  Int      @default(3)
+  status      String   @default("available") // locked | available | active | completed | failed
+  xpReward    Int      @default(100)
+  goldReward  Int      @default(50)
+  timeLimit   Int?
+  zoneId      String?
+  orderIndex  Int?
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  objectives QuestObjective[]
+}
+
+model QuestObjective {
+  id          String @id @default(cuid())
+  questId     String
+  type        String // answer_questions | achieve_score | defeat_minions | collect_items
+  description String
+  target      Int    @default(1)
+  current     Int    @default(0)
+  completed   Boolean @default(false)
+
+  quest Quest @relation(fields: [questId], references: [id], onDelete: Cascade)
+}
+
+// ─── Boss Fights ───────────────────────────────────────────────
+
+model BossFight {
+  id          String   @id @default(cuid())
+  subjectId   String
+  userId      String
+  name        String
+  title       String
+  description String   @db.Text
+  lore        String?  @db.Text
+  difficulty  Int      @default(3)
+  currentPhase Int     @default(1)
+  maxPhases   Int      @default(3)
+  bossHp      Int      @default(100)
+  maxBossHp   Int      @default(100)
+  playerHp    Int      @default(100)
+  maxPlayerHp Int      @default(100)
+  status      String   @default("locked") // locked | available | active | defeated | failed
+  xpReward    Int      @default(500)
+  goldReward  Int      @default(200)
+  zoneId      String?
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+}
+
+// ─── Questions ─────────────────────────────────────────────────
+
+model Question {
+  id           String  @id @default(cuid())
+  subjectId    String
+  conceptId    String?
+  questId      String?
+  bossFightId  String?
+  text         String  @db.Text
+  type         String  @default("mcq") // mcq | short_answer | multi_select | ordering | true_false
+  difficulty   Int     @default(3)
+  correctAnswer String @db.Text
+  distractors  Json?
+  explanation  String  @db.Text
+  hint         String? @db.Text
+  sourceChunk  String? @db.Text
+  createdAt    DateTime @default(now())
+  timesAnswered Int    @default(0)
+  timesCorrect  Int    @default(0)
+
+  concept Concept? @relation(fields: [conceptId], references: [id])
+}
+
+// ─── User Progress ─────────────────────────────────────────────
+
+model UserSubject {
+  id              String @id @default(cuid())
+  userId          String
+  subjectId       String
+  level           Int    @default(1)
+  totalXp         Int    @default(0)
+  questsCompleted Int    @default(0)
+  bossesDefeated  Int    @default(0)
+  conceptsMastered Int   @default(0)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectId])
+}
+
+model ConceptMastery {
+  id             String    @id @default(cuid())
+  conceptId      String
+  userId         String
+  level          Int       @default(0)  // 0-5
+  confidence     Float     @default(0.0)
+  lastReviewed   DateTime?
+  nextReview     DateTime?
+  reviewCount    Int       @default(0)
+  correctCount   Int       @default(0)
+  incorrectCount Int       @default(0)
+  streakCount    Int       @default(0)
+  updatedAt      DateTime  @updatedAt
+
+  concept Concept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conceptId, userId])
+}
+
+model ReviewSession {
+  id        String   @id @default(cuid())
+  userId    String
+  subjectId String?
+  score     Float?
+  duration  Int?
+  completed Boolean  @default(false)
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  results ReviewResult[]
+}
+
+model ReviewResult {
+  id          String   @id @default(cuid())
+  sessionId   String
+  conceptId   String
+  correct     Boolean
+  confidence  Float
+  responseTime Int
+  timestamp   DateTime @default(now())
+
+  session ReviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+// ─── Zones & World ─────────────────────────────────────────────
+
+model Zone {
+  id          String  @id @default(cuid())
+  subjectId   String
+  name        String
+  description String  @db.Text
+  chapter     Int?
+  status      String  @default("locked") // locked | unlocked | completed
+  positionX   Float   @default(0)
+  positionY   Float   @default(0)
+  connections Json?   // array of zone IDs
+  orderIndex  Int?
+
+  subject     Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  discoveries Discovery[]
+}
+
+model Discovery {
+  id          String  @id @default(cuid())
+  zoneId      String
+  title       String
+  description String  @db.Text
+  content     String  @db.Text
+  type        String  @default("lore") // lore | bonus | secret
+  found       Boolean @default(false)
+
+  zone Zone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+}
+
+// ─── Inventory & Items ─────────────────────────────────────────
+
+model GameItem {
+  id           String  @id @default(cuid())
+  name         String
+  description  String  @db.Text
+  type         String  // weapon | armor | accessory | consumable | material | relic | key_item | cosmetic
+  rarity       String  @default("common")
+  icon         String  @default("sword")
+  stats        Json?   // ItemStats
+  requirements Json?   // ItemRequirements
+  stackable    Boolean @default(true)
+  maxStack     Int     @default(99)
+  buyPrice     Int?
+  sellPrice    Int?
+  createdAt    DateTime @default(now())
+
+  inventoryItems InventoryItem[]
+}
+
+model InventoryItem {
+  id        String  @id @default(cuid())
+  userId    String
+  itemId    String
+  quantity  Int     @default(1)
+  equipped  Boolean @default(false)
+  slot      String? // weapon | armor | accessory | consumable
+  acquiredAt DateTime @default(now())
+
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item GameItem @relation(fields: [itemId], references: [id])
+}
+
+// ─── Achievements ──────────────────────────────────────────────
+
+model Achievement {
+  id           String  @id @default(cuid())
+  name         String
+  description  String  @db.Text
+  icon         String  @default("trophy")
+  tier         String  @default("bronze") // bronze | silver | gold | platinum
+  category     String  // quest | boss | streak | mastery | social | special | hidden
+  requirements Json?   // AchievementRequirement[]
+  xpReward     Int     @default(50)
+  titleReward  String?
+  itemRewardId String?
+  secret       Boolean @default(false)
+  createdAt    DateTime @default(now())
+
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  progress      Int      @default(0)
+  completed     Boolean  @default(false)
+  completedAt   DateTime?
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id])
+}
+
+// ─── Skills ────────────────────────────────────────────────────
+
+model SkillDefinition {
+  id           String @id @default(cuid())
+  name         String
+  description  String @db.Text
+  class        String @default("mage")
+  icon         String @default("star")
+  maxLevel     Int    @default(5)
+  costPerLevel Int    @default(1)
+  cost         Int    @default(1)
+  effects      Json?  // SkillEffect[]
+  prerequisites Json? // array of skill names
+  tier         Int    @default(1)
+  position     Json?  // { x: number, y: number }
+  createdAt    DateTime @default(now())
+}
+
+model SkillAllocation {
+  id        String @id @default(cuid())
+  userId    String
+  skillId   String
+  level     Int    @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Streaks & Daily ───────────────────────────────────────────
+
+model DailyLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  xpEarned  Int      @default(0)
+  questsDone Int     @default(0)
+  correctAnswers Int @default(0)
+  totalAnswers Int  @default(0)
+  minutesActive Int @default(0)
+  streakDay Int      @default(0)
+  rewardsClaimed Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+// ─── Game Events ───────────────────────────────────────────────
+
+model GameEvent {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // level_up | quest_complete | boss_defeated | achievement_unlocked | ...
+  title       String
+  description String?  @db.Text
+  rewards     Json?    // Partial<QuestReward>
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Guilds (Phase 3) ──────────────────────────────────────────
+
+model Guild {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?  @db.Text
+  icon        String   @default("shield")
+  level       Int      @default(1)
+  xp          Int      @default(0)
+  memberCount Int      @default(1)
+  createdAt   DateTime @default(now())
+}
+
+model GuildMember {
+  id       String @id @default(cuid())
+  guildId  String
+  userId   String
+  role     String @default("member") // leader | officer | member
+  joinedAt DateTime @default(now())
+}
