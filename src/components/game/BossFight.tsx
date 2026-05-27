@@ -9,7 +9,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useParticleEffect } from "@/hooks/use-animation";
-import { Skull, Swords, Shield, Zap, Timer } from "lucide-react";
+import { Skull, Swords, Shield, Zap, Timer, Trophy, Crosshair } from "lucide-react";
 
 interface BossFightProps {
   boss: BossFight;
@@ -162,7 +162,7 @@ export function BossFightPanel({
             animate={{ opacity: 1, scale: 1 }}
             className="text-center py-8"
           >
-            <div className="text-4xl mb-2">🏆</div>
+            <Trophy className="w-10 h-10 text-yellow-400 mx-auto mb-2" />
             <h3 className="text-xl font-bold text-yellow-400 mb-1">Victory!</h3>
             <p className="text-sm text-slate-400 mb-4">You have defeated {boss.name}!</p>
             <div className="flex justify-center gap-4">
@@ -178,7 +178,7 @@ export function BossFightPanel({
             animate={{ opacity: 1, scale: 0.8 }}
             className="text-center py-8"
           >
-            <div className="text-4xl mb-2">💀</div>
+            <Skull className="w-10 h-10 text-red-400 mx-auto mb-2" />
             <h3 className="text-xl font-bold text-red-400 mb-1">Defeated</h3>
             <p className="text-sm text-slate-400">Study and return stronger!</p>
           </motion.div>

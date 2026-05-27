@@ -1,7 +1,7 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { useEffect } from "react";
 import { useGameStore } from "@/store/game-store";
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,37 +10,73 @@ import { ProgressBar } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import {
   Sword, BookOpen, Trophy, Zap, Flame, TrendingUp, Clock, Star,
-  Users, Target, Activity, Compass
+  Users, Target, Activity, Compass, Loader2
 } from "lucide-react";
 import Link from "next/link";
 
-export default function DashboardPage() {
-  const { user, events, setUser } = useGameStore();
+interface ProfileData {
+  id: string; name: string; email: string; image?: string;
+  gameClass: string; level: number; totalXp: number;
+  adventurerRank: number; streakDays: number; longestStreak: number;
+  lastLoginAt: string; createdAt: string;
+  stats: { subjects: number; questsDone: number; bossesDefeated: number; achievementsUnlocked: number };
+  events: Array<{ id: string; type: string; title: string; description: string | null; read: boolean; createdAt: string }>;
+}
 
-  // Mock user for demo
+export default function DashboardPage() {
+  const { setUser } = useGameStore();
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
-    setUser({
-      id: "1",
-      email: "hero@studyquests.com",
-      name: "Hero Adventurer",
-      gameClass: "warrior",
-      level: 7,
-      totalXp: 3450,
-      xpToNextLevel: 5500,
-      adventurerRank: 3,
-      streakDays: 12,
-      longestStreak: 30,
-      lastLoginAt: new Date(),
-      createdAt: new Date(),
-    });
+    fetch("/api/user/profile")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success) {
+          setProfile(res.data);
+          setUser({
+            id: res.data.id,
+            email: res.data.email,
+            name: res.data.name,
+            gameClass: res.data.gameClass as any,
+            level: res.data.level,
+            totalXp: res.data.totalXp,
+            xpToNextLevel: res.data.level * 1000,
+            adventurerRank: res.data.adventurerRank,
+            streakDays: res.data.streakDays,
+            longestStreak: res.data.longestStreak,
+            lastLoginAt: new Date(res.data.lastLoginAt),
+            createdAt: new Date(res.data.createdAt),
+          });
+        }
+      })
+      .finally(() => setLoading(false));
   }, [setUser]);
 
-  if (!user) return null;
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <AppShell>
+        <div className="text-center py-12 text-slate-500">
+          <p>Could not load profile. Make sure you are signed in.</p>
+          <Link href="/login"><Button variant="primary" className="mt-4">Sign In</Button></Link>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -48,24 +84,28 @@ export default function DashboardPage() {
         >
           <div>
             <h1 className="text-2xl font-bold text-slate-100">
-              Welcome back, {user.name}
+              Welcome back, {profile.name}
             </h1>
             <p className="text-sm text-slate-400">Ready for today&apos;s adventure?</p>
           </div>
           <div className="flex items-center gap-3">
             <Badge variant="gold" size="md" glow>
               <Flame className="w-3 h-3 mr-1" />
-              {user.streakDays} Day Streak
+              {profile.streakDays} Day Streak
             </Badge>
             <Badge variant="info" size="md">
-              Lv.{user.level}
+              Lv.{profile.level}
             </Badge>
           </div>
         </motion.div>
 
-        {/* Main Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {stats.map((stat, i) => (
+          {[
+            { icon: Trophy, label: "Total XP", value: profile.totalXp.toLocaleString() },
+            { icon: BookOpen, label: "Subjects", value: profile.stats.subjects.toString() },
+            { icon: Sword, label: "Quests Done", value: profile.stats.questsDone.toString() },
+            { icon: TrendingUp, label: "Bosses Defeated", value: profile.stats.bossesDefeated.toString() },
+          ].map((stat, i) => (
             <motion.div
               key={stat.label}
               initial={{ opacity: 0, y: 20 }}
@@ -87,7 +127,6 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* XP Card */}
         <Card className="p-6">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
@@ -95,21 +134,25 @@ export default function DashboardPage() {
               <span className="text-sm font-semibold text-slate-200">Experience Progress</span>
             </div>
             <span className="text-xs text-slate-400">
-              Rank {user.adventurerRank} Adventurer
+              Rank {profile.adventurerRank} Adventurer
             </span>
           </div>
           <ProgressBar
-            value={user.totalXp}
-            max={user.xpToNextLevel}
+            value={profile.totalXp % 1000}
+            max={1000}
             variant="xp"
             size="lg"
-            label={`Level ${user.level}`}
+            label={`Level ${profile.level}`}
           />
         </Card>
 
-        {/* Quick Actions */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {quickActions.map((action, i) => (
+          {[
+            { icon: Sword, title: "Quick Quest", subtitle: "Start studying", href: "/quest" },
+            { icon: Compass, title: "World Map", subtitle: "Explore realms", href: "/world" },
+            { icon: BookOpen, title: "Upload", subtitle: "New material", href: "/library" },
+            { icon: Trophy, title: "Achievements", subtitle: "View progress", href: "/achievements" },
+          ].map((action, i) => (
             <motion.div
               key={action.title}
               initial={{ opacity: 0, scale: 0.95 }}
@@ -129,7 +172,6 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* Recent Events & Activity */}
         <div className="grid md:grid-cols-2 gap-6">
           <Card>
             <CardContent className="p-4">
@@ -137,14 +179,14 @@ export default function DashboardPage() {
                 <Activity className="w-4 h-4 text-indigo-400" />
                 Recent Activity
               </h3>
-              {events.length === 0 ? (
+              {profile.events.length === 0 ? (
                 <div className="text-center py-6 text-slate-600">
                   <Target className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">No recent activity. Start a quest!</p>
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {events.slice(0, 5).map((event) => (
+                  {profile.events.map((event) => (
                     <div key={event.id} className="flex items-center gap-2 text-sm text-slate-400">
                       <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
                       {event.title}
@@ -162,19 +204,23 @@ export default function DashboardPage() {
                 Daily Goals
               </h3>
               <div className="space-y-3">
-                {dailyGoals.map((goal, i) => (
+                {[
+                  { label: "Complete 1 quest", done: profile.stats.questsDone > 0 },
+                  { label: "Answer 10 questions", done: false },
+                  { label: "Defeat 1 boss", done: profile.stats.bossesDefeated > 0 },
+                  { label: "Maintain streak", done: profile.streakDays > 0 },
+                ].map((goal, i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <div className={cn(
-                      "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0",
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
                       goal.done ? "border-green-500 bg-green-500/20" : "border-slate-600"
-                    )}>
+                    }`}>
                       {goal.done && (
                         <svg className="w-3 h-3 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                           <path d="M5 13l4 4L19 7" />
                         </svg>
                       )}
                     </div>
-                    <span className={cn("text-sm", goal.done ? "text-slate-500 line-through" : "text-slate-300")}>
+                    <span className={`text-sm ${goal.done ? "text-slate-500 line-through" : "text-slate-300"}`}>
                       {goal.label}
                     </span>
                   </div>
@@ -187,29 +233,3 @@ export default function DashboardPage() {
     </AppShell>
   );
 }
-
-function cn(...classes: (string | boolean | undefined)[]) {
-  return classes.filter(Boolean).join(" ");
-}
-
-const stats = [
-  { icon: Trophy, label: "Total XP", value: "3,450" },
-  { icon: BookOpen, label: "Subjects", value: "4" },
-  { icon: Sword, label: "Quests Done", value: "28" },
-  { icon: TrendingUp, label: "Accuracy", value: "82%" },
-];
-
-const quickActions = [
-  { icon: Sword, title: "Quick Quest", subtitle: "Start studying", href: "/quest" },
-  { icon: Compass, title: "World Map", subtitle: "Explore realms", href: "/world" },
-  { icon: BookOpen, title: "Upload", subtitle: "New material", href: "/library" },
-  { icon: Trophy, title: "Achievements", subtitle: "View progress", href: "/achievements" },
-];
-
-const dailyGoals = [
-  { label: "Complete 1 quest", done: true },
-  { label: "Answer 10 questions", done: true },
-  { label: "Defeat 1 boss", done: false },
-  { label: "Review 5 concepts", done: false },
-  { label: "Maintain streak", done: true },
-];

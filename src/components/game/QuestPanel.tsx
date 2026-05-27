@@ -9,7 +9,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useParticleEffect } from "@/hooks/use-animation";
-import { Sword, ScrollText, Clock, Trophy } from "lucide-react";
+import { Sword, ScrollText, Clock, Trophy, CheckCircle2, XCircle } from "lucide-react";
 
 interface QuestPanelProps {
   quest: Quest;
