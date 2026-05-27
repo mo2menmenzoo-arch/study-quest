@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { processDocument, detectDocumentType } from "@/lib/parsers/document-processor";
 import { vectorStore } from "@/lib/ai/rag";
+import { fileStorage } from "@/lib/storage/file-storage";
 import { prisma } from "@/lib/db/prisma";
 
 export async function POST(request: Request) {
@@ -56,8 +57,11 @@ export async function POST(request: Request) {
       },
     });
 
+    // Save to file storage (S3 or local)
+    const storagePath = await fileStorage.save(file.name, buffer, file.type);
+
     // Process asynchronously (fire and forget)
-    processDocumentAsync(buffer, file.name, file.type, subject.id, session.user.id).catch((err) => {
+    processDocumentAsync(buffer, file.name, file.type, subject.id, session.user.id, storagePath).catch((err) => {
       console.error("Background processing failed:", err);
     });
 
@@ -77,7 +81,8 @@ async function processDocumentAsync(
   filename: string,
   mimeType: string,
   subjectId: string,
-  userId: string
+  userId: string,
+  storagePath?: string
 ) {
   try {
     const result = await processDocument(buffer, filename, mimeType);
