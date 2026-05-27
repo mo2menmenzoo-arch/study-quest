@@ -46,9 +46,6 @@
     "zod": "^4.4.3",
     "zustand": "^5.0.13"
   },
-  "prisma": {
-    "seed": "node prisma/seed.js"
-  },
   "devDependencies": {
     "@types/node": "^25.9.1",
     "@types/react": "^19.2.15",
