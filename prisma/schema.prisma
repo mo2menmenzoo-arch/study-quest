@@ -41,6 +41,7 @@ model User {
   gameEvents       GameEvent[]
   dailyLogs        DailyLog[]
   ownedSubjects    Subject[]
+  guildMemberships GuildMember[]
 }
 
 model Account {
@@ -420,6 +421,8 @@ model SkillDefinition {
   tier         Int    @default(1)
   position     Json?  // { x: number, y: number }
   createdAt    DateTime @default(now())
+
+  allocations SkillAllocation[]
 }
 
 model SkillAllocation {
@@ -429,7 +432,8 @@ model SkillAllocation {
   level     Int    @default(0)
   updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill SkillDefinition @relation(fields: [skillId], references: [id])
 }
 
 // ─── Streaks & Daily ───────────────────────────────────────────
@@ -477,6 +481,8 @@ model Guild {
   xp          Int      @default(0)
   memberCount Int      @default(1)
   createdAt   DateTime @default(now())
+
+  members GuildMember[]
 }
 
 model GuildMember {
@@ -485,4 +491,7 @@ model GuildMember {
   userId   String
   role     String @default("member") // leader | officer | member
   joinedAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

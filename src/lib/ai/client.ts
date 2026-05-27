@@ -1,11 +1,18 @@
 import OpenAI from "openai";
 
-export const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+let _openai: OpenAI | null = null;
+
+function getClient(): OpenAI {
+  if (!_openai) {
+    _openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return _openai;
+}
 
 export async function getEmbedding(text: string): Promise<number[]> {
-  const response = await openai.embeddings.create({
+  const response = await getClient().embeddings.create({
     model: "text-embedding-3-small",
     input: text,
     dimensions: 1536,
@@ -14,7 +21,7 @@ export async function getEmbedding(text: string): Promise<number[]> {
 }
 
 export async function getEmbeddings(texts: string[]): Promise<number[][]> {
-  const response = await openai.embeddings.create({
+  const response = await getClient().embeddings.create({
     model: "text-embedding-3-small",
     input: texts,
     dimensions: 1536,
@@ -32,7 +39,7 @@ export async function generateCompletion(
     jsonMode?: boolean;
   }
 ): Promise<string> {
-  const response = await openai.chat.completions.create({
+  const response = await getClient().chat.completions.create({
     model: options?.model ?? "gpt-4o-mini",
     temperature: options?.temperature ?? 0.7,
     max_tokens: options?.maxTokens ?? 2000,

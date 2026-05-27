@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils/cn";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { useSession, signOut } from "next-auth/react";
 import {
   Home, Compass, Sword, User, BookOpen, Trophy, Package, Badge as BadgeIcon,
   LogOut, Settings, ChevronLeft, Menu
@@ -61,6 +62,9 @@ export function Sidebar() {
         })}
       </nav>
 
+      {/* User Area */}
+      <UserSection collapsed={collapsed} />
+
       {/* Collapse Button */}
       <div className="p-3 border-t border-slate-800/50">
         <button
@@ -76,6 +80,50 @@ export function Sidebar() {
 
 interface AppShellProps {
   children: React.ReactNode;
+}
+
+function UserSection({ collapsed }: { collapsed: boolean }) {
+  const { data: session } = useSession();
+  const initials = session?.user?.name
+    ? session.user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
+    : session?.user?.email?.slice(0, 2).toUpperCase() ?? "??";
+
+  return (
+    <div className="p-3 border-t border-slate-800/50">
+      {session?.user ? (
+        <div className={cn("flex items-center gap-3", collapsed ? "justify-center" : "")}>
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 text-xs font-bold text-white">
+            {initials}
+          </div>
+          {!collapsed && (
+            <>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-200 truncate">{session.user.name ?? "Hero"}</p>
+                <p className="text-xs text-slate-500 truncate">{session.user.email}</p>
+              </div>
+              <button
+                onClick={() => signOut({ callbackUrl: "/" })}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                title="Sign out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <Link href="/login">
+          <div className={cn(
+            "flex items-center rounded-xl transition-all duration-200 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50",
+            collapsed ? "justify-center p-3" : "gap-3 px-3 py-2.5"
+          )}>
+            <LogOut className="w-5 h-5 flex-shrink-0" />
+            {!collapsed && <span className="text-sm font-medium">Sign In</span>}
+          </div>
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export function AppShell({ children }: AppShellProps) {

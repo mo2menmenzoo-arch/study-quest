@@ -1,6 +1,18 @@
 import { parsePdf, type ParseResult } from "./pdf-parser";
 import { createChunks } from "@/lib/ai/knowledge-extractor";
 
+// Magic bytes signatures for file type validation
+const MAGIC_BYTES: Record<string, Uint8Array> = {
+  pdf: new Uint8Array([0x25, 0x50, 0x44, 0x46]), // %PDF
+  zip: new Uint8Array([0x50, 0x4b, 0x03, 0x04]), // PK\x03\x04 (docx)
+};
+
+function validateMagicBytes(buffer: Buffer, type: string): boolean {
+  const magic = MAGIC_BYTES[type];
+  if (!magic) return true; // skip validation for unknown types
+  return magic.every((byte, i) => buffer[i] === byte);
+}
+
 export type DocumentType = "pdf" | "docx" | "txt" | "image" | "unknown";
 
 export interface ProcessDocumentResult {
@@ -38,6 +50,18 @@ export async function processDocument(
 
   if (type === "image") {
     throw new Error(`Cannot process image files. Please upload PDF, DOCX, or TXT documents.`);
+  }
+
+  // Validate file content matches the claimed type
+  if (type === "pdf" && !validateMagicBytes(buffer, "pdf")) {
+    throw new Error(
+      `The file appears to be corrupted or is not a valid PDF. Please upload a genuine PDF document.`
+    );
+  }
+  if (type === "docx" && !validateMagicBytes(buffer, "zip")) {
+    throw new Error(
+      `The file appears to be corrupted or is not a valid DOCX document.`
+    );
   }
 
   switch (type) {

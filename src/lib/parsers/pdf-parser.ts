@@ -15,7 +15,7 @@ export interface ParseResult {
 export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
   const { PDFParse } = await import("pdf-parse");
 
-  const pdf = new PDFParse(buffer);
+  const pdf = new PDFParse({ data: buffer });
   const textResult = await pdf.getText();
   const text = textResult.text;
   const infoResult = await pdf.getInfo();

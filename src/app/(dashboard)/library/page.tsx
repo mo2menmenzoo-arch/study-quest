@@ -44,7 +44,7 @@ export default function LibraryPage() {
   async function handleUpload(file: File) {
     setUploading(true);
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
-    const validExts = ["pdf", "docx", "txt", "pptx"];
+    const validExts = ["pdf", "docx", "txt"];
 
     if (!validExts.includes(ext)) {
       toast.error("Only PDF, DOCX, and TXT files are supported.");
@@ -138,7 +138,7 @@ export default function LibraryPage() {
           <label className="block">
             <input
               type="file"
-              accept=".pdf,.docx,.txt,.pptx"
+              accept=".pdf,.docx,.txt"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleUpload(file);

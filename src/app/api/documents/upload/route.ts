@@ -118,7 +118,7 @@ async function processDocumentAsync(
     console.log(`Document processed: ${filename}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Processing failed";
-    console.error("Processing error:", message);
+    console.error("Processing error:", error instanceof Error ? error.stack || error.message : error);
     await prisma.subject.update({
       where: { id: subjectId },
       data: { status: "error" },
